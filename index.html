@@ -1,0 +1,2186 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>維基百科接龍：多人連線派對版</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- OpenCC-js 繁簡轉換引擎 (徹底清除殘留簡體字) -->
+  <script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.js"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+    }
+
+    /* 鎖死捲軸預留空間，徹底杜絕內文切換時的左右微幅抖動 */
+    .stable-scroll {
+      scrollbar-gutter: stable;
+    }
+
+    /* 維基百科內文閱讀區專屬樣式：採用護眼暖白底色與清晰排版 */
+    .wiki-content {
+      color: #1e293b;
+      line-height: 1.85;
+      font-size: 1.05rem;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+    .wiki-content h1, .wiki-content h2, .wiki-content h3, .wiki-content h4 {
+      color: #0f172a;
+      font-weight: 800;
+      margin-top: 1.75em;
+      margin-bottom: 0.65em;
+      scroll-margin-top: 1.5rem;
+    }
+    .wiki-content h2 {
+      font-size: 1.45rem;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 0.35rem;
+    }
+    .wiki-content h3 {
+      font-size: 1.2rem;
+    }
+    .wiki-content p {
+      margin-bottom: 1.05em;
+    }
+    .wiki-content a {
+      color: #2563eb;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(37, 99, 235, 0.35);
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .wiki-content a:hover {
+      background-color: #dbeafe;
+      color: #1d4ed8;
+      border-bottom-color: #1d4ed8;
+      border-radius: 3px;
+    }
+    /* 禁用與紅字連結樣式 */
+    .wiki-content a.wiki-disabled-link {
+      color: #94a3b8 !important;
+      border-bottom: 1px dashed #cbd5e1 !important;
+      cursor: not-allowed !important;
+      background: transparent !important;
+    }
+    .wiki-content a.new {
+      color: #dc2626 !important;
+      border-bottom: 1px dashed #fca5a5 !important;
+      cursor: not-allowed !important;
+    }
+    /* 隱藏維基百科編輯按鈕與冗餘導覽框 */
+    .wiki-content .mw-editsection,
+    .wiki-content .navbox,
+    .wiki-content .vertical-navbox,
+    .wiki-content .sistersitebox,
+    .wiki-content .noprint,
+    .wiki-content .mw-empty-elt {
+      display: none !important;
+    }
+
+    /* 資訊框與表格防爆框設計：局部橫向滾動，絕不撐開主版面 */
+    .wiki-table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      margin: 0.75rem 0 1.25rem 0;
+      -webkit-overflow-scrolling: touch;
+    }
+    .wiki-content table.infobox,
+    .wiki-content table.wikitable {
+      background-color: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.5rem;
+      font-size: 0.85rem;
+      padding: 0.65rem;
+      max-width: 100%;
+      border-collapse: collapse;
+    }
+    .wiki-content table.infobox {
+      width: 100%;
+      margin: 0.75rem 0 1.25rem 0;
+    }
+    @media (min-width: 768px) {
+      .wiki-content table.infobox {
+        float: right;
+        max-width: 310px;
+        width: 310px;
+        margin: 0.25rem 0 1.25rem 1.75rem;
+        clear: right;
+      }
+    }
+    .wiki-content table.infobox th,
+    .wiki-content table.infobox td,
+    .wiki-content table.wikitable th,
+    .wiki-content table.wikitable td {
+      padding: 0.45rem 0.65rem;
+      border: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+
+    /* 維基百科縮圖與圖文框 (figure / .thumb) 響應式排版 */
+    .wiki-content figure,
+    .wiki-content .thumb {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.5rem;
+      padding: 0.6rem;
+      margin: 0.75rem 0 1.15rem 0;
+      max-width: 100%;
+    }
+    @media (min-width: 768px) {
+      .wiki-content figure.mw-halign-right,
+      .wiki-content .tright {
+        float: right;
+        clear: right;
+        max-width: 280px;
+        margin: 0.25rem 0 1.15rem 1.75rem;
+      }
+      .wiki-content figure.mw-halign-left,
+      .wiki-content .tleft {
+        float: left;
+        clear: left;
+        max-width: 280px;
+        margin: 0.25rem 1.75rem 1.15rem 0;
+      }
+    }
+    .wiki-content .thumbinner {
+      max-width: 100% !important;
+      width: auto !important;
+    }
+    .wiki-content figcaption,
+    .wiki-content .thumbcaption {
+      font-size: 0.8rem;
+      color: #475569;
+      margin-top: 0.45rem;
+      line-height: 1.45;
+    }
+    .wiki-content img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      display: inline-block;
+    }
+    .wiki-content ul, .wiki-content ol {
+      margin-left: 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .wiki-content ul { list-style-type: disc; }
+    .wiki-content ol { list-style-type: decimal; }
+    .wiki-content sup.reference {
+      font-size: 0.75rem;
+      color: #64748b;
+    }
+
+    /* 精緻捲軸樣式 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.75);
+    }
+
+    /* 懲罰震動動畫 */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.4s ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-indigo-500 selection:text-white">
+
+  <!-- 全域浮動提示訊息 (Toast) -->
+  <div id="toast-container" class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 pointer-events-none w-11/12 max-w-md"></div>
+
+  <!-- 懲罰全螢幕紅光閃爍遮罩 -->
+  <div id="penalty-flash" class="fixed inset-0 bg-rose-600/25 pointer-events-none opacity-0 transition-opacity duration-300 z-[60]"></div>
+
+  <!-- ==================== 1. 入口與連線大廳畫面 ==================== -->
+  <div id="lobby-entry-screen" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-2xl bg-slate-900/95 border border-slate-800 rounded-2xl shadow-2xl p-5 sm:p-8 space-y-6">
+      
+      <!-- 頂部雲端連線狀態燈號 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 text-xs font-bold tracking-wider">
+          <span>WIKI RACING MULTIPLAYER</span>
+        </div>
+        <div id="firebase-status-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950 border border-slate-800 text-xs font-medium text-slate-400">
+          <span id="firebase-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="firebase-status-text">正在連線雲端資料庫...</span>
+        </div>
+      </div>
+
+      <!-- 主標題 -->
+      <div class="text-center space-y-2">
+        <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white">
+          維基百科接龍：<span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500">多人連線派對版</span>
+        </h1>
+        <p class="text-slate-400 text-xs sm:text-sm">
+          不限人數同房競速！只能點擊內文藍字連結前往終點，<strong class="text-rose-400">按一次上一頁即追加罰時！</strong>
+        </p>
+      </div>
+
+      <!-- 玩家暱稱設定 -->
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-2">
+        <label for="player-nickname" class="block text-xs font-bold uppercase tracking-wider text-slate-400">
+          👤 你的派對暱稱
+        </label>
+        <input id="player-nickname" type="text" maxlength="16" placeholder="輸入暱稱（例如：知識王、奶茶殺手）"
+          class="w-full bg-slate-900 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-xl px-4 py-3 text-white text-sm sm:text-base font-bold" />
+      </div>
+
+      <!-- 連線模式選擇卡片 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- 建立新房間 -->
+        <div class="bg-slate-800/40 border border-slate-700/70 rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-1">
+            <div class="text-base font-black text-white flex items-center gap-2">
+              <span>🏠 建立多人房間</span>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">不限人數</span>
+            </div>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              產生專屬 4 位數房號與邀請連結，由你擔任房主控制題目與罰時秒數。
+            </p>
+          </div>
+          <button id="btn-create-room" onclick="createMultiplayerRoom()"
+            class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-sm shadow-lg shadow-indigo-600/20 transition active:scale-95 cursor-pointer">
+            ➕ 建立新房間
+          </button>
+        </div>
+
+        <!-- 加入現有房間 -->
+        <div class="bg-slate-800/40 border border-slate-700/70 rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-2">
+            <div class="text-base font-black text-white">🚪 加入好友房間</div>
+            <input id="join-room-code" type="text" inputmode="numeric" maxlength="4" placeholder="輸入 4 位數房號 (如 8824)"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none rounded-xl px-4 py-2.5 text-center font-mono text-lg font-black tracking-[0.25em] text-amber-300 uppercase" />
+          </div>
+          <button id="btn-join-room" onclick="joinMultiplayerRoom()"
+            class="w-full py-3.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow-lg shadow-amber-500/20 transition active:scale-95 cursor-pointer">
+            🚀 輸入房號進入
+          </button>
+        </div>
+      </div>
+
+      <!-- 單人快速練習入口 -->
+      <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+        <span>想先自己熱身測試手感？</span>
+        <button onclick="startSoloPracticeSetup()" class="text-indigo-400 hover:text-indigo-300 font-bold underline cursor-pointer">
+          進入單人練習模式 ➔
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. 房間等候大廳與題目設定 ==================== -->
+  <div id="room-lobby-screen" class="hidden flex-1 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-5 sm:p-8 space-y-6">
+      
+      <!-- 頂部房號與分享列 -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-800">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span id="lobby-mode-badge" class="px-2.5 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-xs font-bold">
+              多人連線房間
+            </span>
+            <span id="lobby-role-badge" class="px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">
+              👑 房主
+            </span>
+          </div>
+          <div class="flex items-center gap-3 pt-1">
+            <span class="text-slate-400 text-sm font-bold">房間代碼：</span>
+            <span id="lobby-room-code" class="text-3xl sm:text-4xl font-mono font-black tracking-widest text-white">----</span>
+            <button id="btn-copy-invite" onclick="copyInviteLink()"
+              class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-emerald-400 transition active:scale-95 cursor-pointer">
+              🔗 複製邀請連結
+            </button>
+          </div>
+        </div>
+
+        <button onclick="leaveRoomToEntry()"
+          class="self-start sm:self-center px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-950/80 border border-slate-700 hover:border-rose-700 text-slate-300 hover:text-rose-300 text-xs font-bold transition cursor-pointer">
+          🚪 離開房間
+        </button>
+      </div>
+
+      <!-- 主內容兩欄：左側房間成員列表 / 右側題目與規則設定 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 左側：在線玩家列表 (5欄) -->
+        <div class="lg:col-span-5 bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black uppercase tracking-wider text-slate-300">👥 房間內玩家（不限人數）</span>
+              <span id="lobby-player-count" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-xs font-black">1 人在線</span>
+            </div>
+            <div id="lobby-players-list" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+              <!-- 動態渲染在線玩家 -->
+            </div>
+          </div>
+          <div class="text-[11px] text-slate-500 leading-relaxed pt-2 border-t border-slate-800/80">
+            💡 將上方邀請連結傳給朋友，打開網址即可自動帶入房號加入！
+          </div>
+        </div>
+
+        <!-- 右側：題目與罰時規則設定 (7欄) -->
+        <div class="lg:col-span-7 space-y-4">
+          
+          <!-- 出題模式切換 (僅房主可操作) -->
+          <div id="host-controls-wrapper" class="space-y-4">
+            <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-950 rounded-xl border border-slate-800">
+              <button id="tab-random" onclick="switchTopicMode('random')" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow cursor-pointer">
+                🎲 系統隨機盲抽
+              </button>
+              <button id="tab-custom" onclick="switchTopicMode('custom')" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white cursor-pointer">
+                🤫 自訂起終點
+              </button>
+            </div>
+
+            <!-- 隨機盲抽面板 -->
+            <div id="panel-random" class="space-y-3 bg-slate-800/40 border border-slate-700/60 rounded-xl p-4">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-400">已自動過濾冷門短條目</span>
+                <button id="btn-reroll" onclick="rollRandomTopics()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white transition active:scale-95 cursor-pointer">
+                  <span id="reroll-icon">🔄</span> 重新抽題
+                </button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="bg-slate-900 border border-slate-700 rounded-xl p-3.5">
+                  <div class="text-[11px] text-emerald-400 font-bold mb-1">🚩 起點條目</div>
+                  <div id="random-start-display" class="text-base font-black text-white truncate">載入中...</div>
+                  <div id="random-start-desc" class="text-[11px] text-slate-400 mt-1 line-clamp-1">正在從維基百科隨機挑選...</div>
+                </div>
+                <div class="bg-slate-900 border border-amber-500/40 rounded-xl p-3.5">
+                  <div class="text-[11px] text-amber-400 font-bold mb-1">🎯 終點目標</div>
+                  <div id="random-target-display" class="text-base font-black text-amber-300 truncate">載入中...</div>
+                  <div id="random-target-desc" class="text-[11px] text-slate-400 mt-1 line-clamp-1">正在從維基百科隨機挑選...</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 自訂起終點面板 -->
+            <div id="panel-custom" class="hidden space-y-3 bg-slate-800/40 border border-slate-700/60 rounded-xl p-4">
+              <div class="space-y-1 relative">
+                <div class="flex justify-between items-center">
+                  <label class="text-xs font-bold text-emerald-400">🚩 起點條目</label>
+                  <button type="button" onclick="toggleMask('custom-start')" class="text-xs text-slate-400 hover:text-white underline cursor-pointer">👁️ 隱藏 / 顯示</button>
+                </div>
+                <div class="relative">
+                  <input id="custom-start" type="text" autocomplete="off" placeholder="輸入維基詞條，例如：珍珠奶茶"
+                    oninput="handleSearchInput(this.value, 'start-suggestions')"
+                    class="w-full bg-slate-900 border border-slate-700 focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-white text-sm" />
+                  <div id="start-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-slate-800 border border-slate-700 rounded-xl shadow-xl z-30 max-h-44 overflow-y-auto"></div>
+                </div>
+              </div>
+
+              <div class="space-y-1 relative">
+                <div class="flex justify-between items-center">
+                  <label class="text-xs font-bold text-amber-400">🎯 終點條目</label>
+                  <button type="button" onclick="toggleMask('custom-target')" class="text-xs text-slate-400 hover:text-white underline cursor-pointer">👁️ 隱藏 / 顯示</button>
+                </div>
+                <div class="relative">
+                  <input id="custom-target" type="text" autocomplete="off" placeholder="輸入維基詞條，例如：第二次世界大戰"
+                    oninput="handleSearchInput(this.value, 'target-suggestions')"
+                    class="w-full bg-slate-900 border border-slate-700 focus:border-amber-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-white text-sm" />
+                  <div id="target-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-slate-800 border border-slate-700 rounded-xl shadow-xl z-30 max-h-44 overflow-y-auto"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 返回上一頁罰時秒數設定 -->
+            <div class="bg-slate-800/40 border border-slate-700/60 rounded-xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-rose-300">⏱️ 返回上一頁罰時設定</span>
+                <span class="text-[11px] text-slate-400">每次按回退鍵直接加秒</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="setPenaltySeconds(10)" id="pen-btn-10" class="py-2 rounded-lg text-xs font-black border transition cursor-pointer bg-slate-900 border-slate-700 text-slate-300 hover:border-rose-500">+10 秒</button>
+                <button type="button" onclick="setPenaltySeconds(15)" id="pen-btn-15" class="py-2 rounded-lg text-xs font-black border transition cursor-pointer bg-rose-600 border-rose-400 text-white shadow">+15 秒</button>
+                <button type="button" onclick="setPenaltySeconds(30)" id="pen-btn-30" class="py-2 rounded-lg text-xs font-black border transition cursor-pointer bg-slate-900 border-slate-700 text-slate-300 hover:border-rose-500">+30 秒</button>
+              </div>
+            </div>
+
+            <!-- 禁止 Ctrl+F 開關 -->
+            <label class="flex items-center justify-between p-3 bg-slate-800/40 rounded-xl border border-slate-700/50 cursor-pointer">
+              <div>
+                <div class="text-xs sm:text-sm font-bold text-white">🚫 禁止 Ctrl+F / Cmd+F 頁面內搜尋</div>
+                <div class="text-[11px] text-slate-400">強迫使用左側目錄與邏輯聯想</div>
+              </div>
+              <input id="opt-block-find" type="checkbox" checked onchange="syncRoomSettingsToFirebase()" class="w-5 h-5 accent-indigo-500 rounded cursor-pointer" />
+            </label>
+
+            <!-- 房主開始按鈕 -->
+            <button id="btn-start-game" onclick="hostStartMatch()"
+              class="w-full py-4 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-600 hover:from-indigo-500 hover:to-rose-500 text-white font-black text-base sm:text-lg shadow-lg shadow-indigo-500/25 transition active:scale-[0.99] cursor-pointer">
+              🚀 全體同步開跑！
+            </button>
+          </div>
+
+          <!-- 非房主（一般成員）等候提示面板 -->
+          <div id="guest-waiting-wrapper" class="hidden space-y-4 bg-slate-800/40 border border-slate-700/60 rounded-xl p-6 text-center">
+            <div class="text-4xl animate-bounce">⏳</div>
+            <div class="space-y-1">
+              <h3 class="text-lg font-black text-white">等待房主設定題目並開始比賽...</h3>
+              <p class="text-xs text-slate-400">房主按下「全體同步開跑」後，你的畫面將會自動跳轉進入起點！</p>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2 text-left text-xs">
+              <div class="flex justify-between">
+                <span class="text-slate-400">當前題目模式：</span>
+                <span id="guest-view-mode" class="font-bold text-indigo-300">系統隨機盲抽</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">起點條目：</span>
+                <span id="guest-view-start" class="font-bold text-emerald-400">準備中...</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">終點目標：</span>
+                <span id="guest-view-target" class="font-bold text-amber-300">準備中...</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">返回上一頁罰時：</span>
+                <span id="guest-view-penalty" class="font-bold text-rose-400">+15 秒 / 次</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. 對戰主畫面 (桌面全寬三欄獨立滾動 + 手機 RWD 底部抽屜) ==================== -->
+  <div id="game-screen" class="hidden h-[100dvh] w-full flex flex-col overflow-hidden bg-slate-950">
+    
+    <!-- 頂部固定狀態列 (Sticky Top HUD) -->
+    <header class="bg-slate-900 border-b border-slate-800 px-3 sm:px-5 py-2 shadow-lg z-30 shrink-0 relative">
+      <div class="w-full flex items-center justify-between gap-2 sm:gap-4">
+        
+        <!-- 路徑目標指示器 -->
+        <div class="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm overflow-x-auto py-0.5 min-w-0">
+          <span class="hidden md:inline-block px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium whitespace-nowrap truncate max-w-[140px]" id="hud-start">起點</span>
+          <span class="hidden md:inline text-slate-500">➔</span>
+          <span class="px-2 sm:px-2.5 py-1 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-bold whitespace-nowrap truncate max-w-[110px] sm:max-w-[190px]" id="hud-current">目前頁面</span>
+          <span class="text-slate-500 shrink-0">➔</span>
+          <span class="px-2.5 sm:px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-500/50 text-amber-300 font-black whitespace-nowrap truncate max-w-[130px] sm:max-w-[220px]" id="hud-target">🎯 終點</span>
+        </div>
+
+        <!-- 計時器、步數與返回罰時按鈕 -->
+        <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <!-- 總計時器 (含罰時) -->
+          <div class="px-2 sm:px-3 py-1 rounded-lg bg-slate-950 border border-slate-800 text-center">
+            <div class="text-[9px] sm:text-[10px] text-slate-400 leading-none">總時間</div>
+            <div id="hud-timer" class="text-xs sm:text-sm font-mono font-black text-white mt-0.5">00:00</div>
+          </div>
+
+          <!-- 步數 -->
+          <div class="hidden sm:block px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-center">
+            <div class="text-[10px] text-slate-400 leading-none">步數</div>
+            <div id="hud-steps" class="text-sm font-mono font-bold text-emerald-400 mt-0.5">0</div>
+          </div>
+
+          <!-- 返回上一頁 (加秒懲罰按鈕) -->
+          <button id="btn-back-penalty" onclick="goBackWithPenalty()" disabled
+            class="px-2.5 sm:px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-md shadow-rose-600/20 transition active:scale-95 flex items-center gap-1 cursor-pointer">
+            <span>⬅️ 上一頁</span>
+            <span id="hud-penalty-badge" class="px-1.5 py-0.5 text-[10px] bg-rose-950/90 rounded text-rose-200 font-mono">+15s</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 頂部極細 2px 載入進度條（取代全螢幕轉圈遮罩，不阻擋閱讀） -->
+      <div class="absolute bottom-0 left-0 right-0 h-[2px] bg-transparent overflow-hidden pointer-events-none">
+        <div id="top-progress-bar" class="h-full w-0 opacity-0 bg-gradient-to-r from-indigo-500 via-amber-400 to-rose-500 transition-all duration-300 ease-out"></div>
+      </div>
+    </header>
+
+    <!-- 三欄主體容器 (桌機全寬展開、三欄各自獨立垂直滾動，絕不抖動) -->
+    <div class="flex-1 flex w-full min-h-0 overflow-hidden relative">
+      
+      <!-- 1. 左側固定章節目錄 (桌機版 w-72 固定顯示，不隨內文滾動) -->
+      <aside class="hidden lg:flex flex-col w-72 bg-slate-900 border-r border-slate-800 shrink-0 h-full overflow-hidden">
+        <div class="p-3.5 border-b border-slate-800 flex items-center justify-between shrink-0">
+          <span class="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            📑 章節目錄導覽
+          </span>
+          <button onclick="scrollToTop()" class="text-xs text-indigo-400 hover:text-indigo-300 font-bold cursor-pointer">
+            ↑ 頂部
+          </button>
+        </div>
+
+        <!-- 目錄獨立滾動區 -->
+        <nav id="toc-list-desktop" class="flex-1 overflow-y-auto stable-scroll p-2.5 space-y-1 text-sm">
+          <!-- 動態產生目錄項目 -->
+        </nav>
+
+        <!-- 底部離開/放棄按鈕 -->
+        <div class="p-3 border-t border-slate-800 shrink-0">
+          <button onclick="openQuitModal()" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs font-bold transition cursor-pointer">
+            🏳️ 放棄並返回大廳
+          </button>
+        </div>
+      </aside>
+
+      <!-- 2. 中央維基百科內文閱讀區 (獨立垂直滾動 + 橫向防爆框) -->
+      <main id="article-scroll-container" class="flex-1 min-w-0 h-full bg-[#fdfdfc] overflow-y-auto overflow-x-hidden stable-scroll p-4 sm:p-8 lg:p-10 pb-24 lg:pb-12 relative">
+        
+        <!-- 條目內容最大寬度置中容器 (放寬至 max-w-4xl 提升桌面閱讀舒適度) -->
+        <div class="max-w-4xl mx-auto">
+          <div class="border-b-2 border-slate-200 pb-3 mb-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h1 id="article-title" class="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+                載入中...
+              </h1>
+              <span class="text-xs px-2.5 py-1 rounded-full bg-slate-200/80 text-slate-600 font-medium">
+                維基百科，自由的百科全書
+              </span>
+            </div>
+          </div>
+
+          <!-- 渲染維基百科 HTML 內容 -->
+          <article id="wiki-body" class="wiki-content clearfix pb-16">
+            <!-- API 回傳並經過 OpenCC 繁中淨化的 HTML -->
+          </article>
+        </div>
+      </main>
+
+      <!-- 3. 右側即時戰況排行榜 (桌機版 w-80 固定顯示，不隨內文滾動) -->
+      <aside class="hidden lg:flex flex-col w-80 bg-slate-900 border-l border-slate-800 shrink-0 h-full overflow-hidden">
+        <div class="p-3.5 border-b border-slate-800 flex items-center justify-between shrink-0">
+          <span class="text-xs font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+            🏆 即時戰況排行
+          </span>
+          <span id="sidebar-room-tag" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">房號 ----</span>
+        </div>
+
+        <!-- 玩家進度列表獨立滾動區 -->
+        <div id="leaderboard-list-desktop" class="flex-1 overflow-y-auto stable-scroll p-3 space-y-2.5">
+          <!-- 動態同步房間內所有玩家進度 -->
+        </div>
+
+        <!-- 個人罰時統計提示 -->
+        <div class="p-3 border-t border-slate-800 bg-slate-950/60 text-xs text-slate-400 flex justify-between items-center shrink-0">
+          <span>回退懲罰累計：</span>
+          <span id="sidebar-my-penalty" class="font-mono font-bold text-rose-400">0 次 (+0s)</span>
+        </div>
+      </aside>
+
+    </div>
+
+    <!-- 手機版底部固定快捷工具列 (< 1024px 顯示) -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-3 py-2 flex items-center justify-around gap-2 z-30">
+      <button onclick="openMobileDrawer('toc')" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 active:bg-slate-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+        <span>📑</span>
+        <span>章節目錄</span>
+      </button>
+      <button onclick="openMobileDrawer('leaderboard')" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 active:bg-slate-700 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5">
+        <span>🏆</span>
+        <span>即時戰況</span>
+      </button>
+      <button onclick="openQuitModal()" class="py-2.5 px-3 rounded-xl bg-slate-800/80 active:bg-rose-900 text-slate-400 text-xs font-bold">
+        🏳️
+      </button>
+    </nav>
+
+    <!-- 手機版滑出式抽屜視窗 (Bottom Drawer) -->
+    <div id="mobile-drawer-backdrop" onclick="closeMobileDrawer()" class="hidden lg:hidden fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-40 transition-opacity"></div>
+    <div id="mobile-drawer" class="hidden lg:hidden fixed inset-x-0 bottom-0 max-h-[75dvh] bg-slate-900 border-t border-slate-700 rounded-t-2xl shadow-2xl z-50 flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <span id="mobile-drawer-title" class="text-sm font-black text-white">📑 章節目錄</span>
+        <button onclick="closeMobileDrawer()" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">✕ 關閉</button>
+      </div>
+      <div id="mobile-drawer-content" class="flex-1 overflow-y-auto p-3 space-y-1.5">
+        <!-- 動態填入目錄或即時戰況 -->
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== 4. 通關結算與全體排行榜 (Modal) ==================== -->
+  <div id="victory-modal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-2xl bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl p-5 sm:p-8 space-y-6 my-auto">
+      <div class="text-center space-y-1.5">
+        <div class="text-5xl">🏆</div>
+        <h2 class="text-2xl sm:text-3xl font-black text-white">成功抵達終點！</h2>
+        <p class="text-slate-400 text-xs sm:text-sm">已將你的完賽成績同步至房間排行榜！</p>
+      </div>
+
+      <!-- 個人成績統計卡片 -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center">
+          <div class="text-[11px] text-slate-400">最終總耗時</div>
+          <div id="stat-time" class="text-lg sm:text-2xl font-mono font-black text-white mt-1">00:00</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center">
+          <div class="text-[11px] text-slate-400">點擊步數</div>
+          <div id="stat-steps" class="text-lg sm:text-2xl font-mono font-black text-emerald-400 mt-1">0</div>
+        </div>
+        <div class="bg-rose-950/40 border border-rose-800/50 rounded-xl p-3 text-center">
+          <div class="text-[11px] text-rose-300">回退罰時</div>
+          <div id="stat-penalties" class="text-lg sm:text-2xl font-mono font-black text-rose-400 mt-1">0次 (+0s)</div>
+        </div>
+      </div>
+
+      <!-- 多人即時完賽排行榜 -->
+      <div id="victory-multiplayer-board" class="space-y-2">
+        <div class="text-xs font-black uppercase tracking-wider text-amber-400">👑 房間即時總排名（隨其他玩家完賽自動更新）</div>
+        <div id="victory-leaderboard-list" class="bg-slate-950 border border-slate-800 rounded-xl p-3 max-h-44 overflow-y-auto space-y-2">
+          <!-- 動態更新房間所有玩家排名 -->
+        </div>
+      </div>
+
+      <!-- 個人探索路徑回顧 -->
+      <div class="space-y-2">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">📜 你的探索路徑軌跡</div>
+        <div id="victory-path-list" class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 max-h-36 overflow-y-auto flex flex-wrap items-center gap-1.5 text-xs">
+          <!-- 動態產生路徑標籤 -->
+        </div>
+      </div>
+
+      <!-- 按鈕區 -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button onclick="copyResultSummary()" class="flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition cursor-pointer">
+          📋 複製戰績分享給朋友
+        </button>
+        <button onclick="returnToRoomLobby()" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-400 hover:to-rose-500 text-white font-black text-sm shadow-lg transition cursor-pointer">
+          🔄 返回房間準備下一局
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 放棄確認視窗 -->
+  <div id="quit-modal" class="hidden fixed inset-0 bg-slate-950/80 z-[65] flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full space-y-4 text-center shadow-2xl">
+      <div class="text-3xl">🏳️</div>
+      <h3 class="text-lg font-bold text-white">確定要放棄本局嗎？</h3>
+      <p class="text-xs text-slate-400">放棄後將退回房間等候大廳（不影響其他仍在比賽的朋友）。</p>
+      <div class="flex gap-3 pt-2">
+        <button onclick="closeQuitModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold cursor-pointer">繼續挑戰</button>
+        <button onclick="returnToRoomLobby()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold cursor-pointer">確定放棄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Modular SDK & 遊戲主程式邏輯 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, get, update, onValue, off, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // ==================== 1. Firebase 專屬連線設定 ====================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDyREEXgwzT_FEaHTjd5VGzQ0W7IneA89I",
+      authDomain: "wikigame-6e65b.firebaseapp.com",
+      databaseURL: "https://wikigame-6e65b-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "wikigame-6e65b",
+      storageBucket: "wikigame-6e65b.firebasedatabase.app",
+      messagingSenderId: "907586965585",
+      appId: "1:907586965585:web:5059ee4aa97873aa27e870",
+      measurementId: "G-NVPE606XS7"
+    };
+
+    let db = null;
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getDatabase(app);
+      setFirebaseStatus(true, '雲端連線：已連接 wikigame-6e65b');
+    } catch (err) {
+      console.error('Firebase 初始化失敗:', err);
+      setFirebaseStatus(false, '雲端連線異常（可使用單人練習）');
+    }
+
+    function setFirebaseStatus(connected, text) {
+      const dot = document.getElementById('firebase-status-dot');
+      const label = document.getElementById('firebase-status-text');
+      if (connected) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+        label.className = 'text-emerald-300 font-bold';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        label.className = 'text-rose-300 font-bold';
+      }
+      label.textContent = text;
+    }
+
+    // ==================== 2. OpenCC 零殘留繁體中文轉換引擎 ====================
+    let cnToTwConverter = null;
+    try {
+      if (window.OpenCC) {
+        cnToTwConverter = window.OpenCC.Converter({ from: 'cn', to: 'tw' });
+      }
+    } catch (e) {
+      console.warn('OpenCC 初始化略過:', e);
+    }
+
+    function toTraditionalText(str) {
+      if (!str || typeof str !== 'string') return str;
+      return cnToTwConverter ? cnToTwConverter(str) : str;
+    }
+
+    // 遞迴掃描並原地轉換 DOM 元素內所有文字節點為正體中文（完整保留超連結 href 與屬性）
+    function convertDomTreeToTraditional(rootNode) {
+      if (!cnToTwConverter || !rootNode) return;
+      const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT, null, false);
+      let node;
+      while ((node = walker.nextNode())) {
+        const parentTag = node.parentNode ? node.parentNode.nodeName : '';
+        if (parentTag !== 'SCRIPT' && parentTag !== 'STYLE') {
+          const converted = cnToTwConverter(node.nodeValue);
+          if (converted !== node.nodeValue) {
+            node.nodeValue = converted;
+          }
+        }
+      }
+    }
+
+    // ==================== 3. 遊戲全域狀態 ====================
+    const API_ENDPOINT = 'https://zh.wikipedia.org/w/api.php';
+
+    // 記憶體頁面快取：儲存已成功載入的條目，讓按「上一頁」或重訪頁面 0 毫秒直接切換
+    const articleCache = new Map();
+
+    // 精選備援高品質題庫（當隨機 API 偶發回傳異常或全為消歧義頁時自動啟用，確保 100% 可載入）
+    const FALLBACK_TOPICS = [
+      { rawTitle: '珍珠奶茶', desc: '發源於台灣的茶類飲料' },
+      { rawTitle: '第二次世界大战', desc: '1939年至1945年的全球性戰爭' },
+      { rawTitle: '台湾', desc: '位於東亞的島嶼' },
+      { rawTitle: '人工智能', desc: '由人製造出來的機器所表現出來的智能' },
+      { rawTitle: '咖啡', desc: '由烘焙過的咖啡豆沖煮而成的飲料' },
+      { rawTitle: '太阳系', desc: '以太陽為中心的天體系統' },
+      { rawTitle: '奥林匹克运动会', desc: '國際性綜合運動會' },
+      { rawTitle: '披萨', desc: '發源於義大利的烘焙食品' },
+      { rawTitle: '猫', desc: '常見的小型家養食肉目動物' },
+      { rawTitle: '东京', desc: '日本首都及最大都市' }
+    ];
+
+    // 產生或讀取本機唯一玩家 ID（重新整理頁面時保留身分）
+    let playerId = sessionStorage.getItem('wiki_player_id');
+    if (!playerId) {
+      playerId = 'p_' + Math.random().toString(36).substring(2, 10);
+      sessionStorage.setItem('wiki_player_id', playerId);
+    }
+
+    let gameState = {
+      isSolo: false,
+      roomCode: '',
+      isHost: false,
+      nickname: '',
+      topicMode: 'random',        // 'random' | 'custom'
+      // 嚴格分離「API 請求用原始標題 (raw)」與「畫面顯示用繁體標題 (display)」及「唯一條目編號 (pageid)」
+      startRawTitle: '',
+      startDisplayTitle: '',
+      startPageId: null,
+      targetRawTitle: '',
+      targetDisplayTitle: '',
+      targetPageId: null,
+      currentRawTitle: '',
+      currentDisplayTitle: '',
+      currentPageId: null,
+      penaltySeconds: 15,         // 返回上一頁罰時秒數 (0 / 10 / 15 / 30)
+      blockFind: true,
+      historyStack: [],           // 儲存 { rawTitle, displayTitle, pageid }
+      fullActionLog: [],
+      steps: 0,
+      backtracks: 0,
+      matchStartTime: null,
+      timerInterval: null,
+      isPlaying: false,
+      isFinished: false,
+      finalTotalSeconds: 0,
+      roomUnsubscribe: null,
+      latestPlayersMap: {},
+      currentSections: []
+    };
+
+    // ==================== 4. 頁面載入初始化 ====================
+    window.addEventListener('DOMContentLoaded', async () => {
+      // 還原上次輸入的暱稱
+      const savedNick = localStorage.getItem('wiki_nickname');
+      if (savedNick) {
+        document.getElementById('player-nickname').value = savedNick;
+      }
+
+      // 檢查網址是否帶有 ?room=XXXX 邀請參數
+      const urlParams = new URLSearchParams(window.location.search);
+      const inviteRoom = urlParams.get('room');
+      const savedRoom = sessionStorage.getItem('wiki_active_room');
+
+      if (inviteRoom && /^\d{4}$/.test(inviteRoom)) {
+        document.getElementById('join-room-code').value = inviteRoom;
+        showToast(`📩 已自動帶入邀請房號：${inviteRoom}，輸入暱稱即可加入！`, 'info');
+      } else if (savedRoom && /^\d{4}$/.test(savedRoom) && db) {
+        // 防止不小心按到 F5 重新整理導致斷線，自動嘗試連回原房間
+        document.getElementById('join-room-code').value = savedRoom;
+        try {
+          const snap = await get(ref(db, `rooms/${savedRoom}`));
+          if (snap.exists() && snap.val().status === 'waiting') {
+            await joinMultiplayerRoom();
+          } else {
+            sessionStorage.removeItem('wiki_active_room');
+          }
+        } catch (e) {}
+      }
+
+      setupAntiCheat();
+    });
+
+    function getValidNickname() {
+      const input = document.getElementById('player-nickname');
+      let nick = input.value.trim();
+      if (!nick) {
+        nick = '玩家' + Math.floor(100 + Math.random() * 900);
+        input.value = nick;
+      }
+      localStorage.setItem('wiki_nickname', nick);
+      gameState.nickname = nick;
+      return nick;
+    }
+
+    // ==================== 5. 多人房間建立、加入與即時同步 ====================
+    window.createMultiplayerRoom = async function () {
+      if (!db) {
+        showToast('❌ 尚未連接雲端資料庫，請改用單人練習模式', 'error');
+        return;
+      }
+      const nick = getValidNickname();
+      const btn = document.getElementById('btn-create-room');
+      btn.disabled = true;
+      btn.textContent = '⏳ 建立房間中...';
+
+      try {
+        // 產生不重複的 4 位數房號
+        let code = '';
+        for (let i = 0; i < 6; i++) {
+          const candidate = String(Math.floor(1000 + Math.random() * 9000));
+          const snap = await get(ref(db, `rooms/${candidate}`));
+          if (!snap.exists()) {
+            code = candidate;
+            break;
+          }
+        }
+        if (!code) code = String(Math.floor(1000 + Math.random() * 9000));
+
+        gameState.isSolo = false;
+        gameState.roomCode = code;
+        gameState.isHost = true;
+        gameState.topicMode = 'random';
+        gameState.penaltySeconds = 15;
+        gameState.blockFind = true;
+
+        // 初始化房間資料結構（同時儲存原始標題與繁體顯示標題）
+        await set(ref(db, `rooms/${code}`), {
+          hostId: playerId,
+          status: 'waiting',
+          topicMode: 'random',
+          startRawTitle: '',
+          startDisplayTitle: '',
+          startPageId: null,
+          targetRawTitle: '',
+          targetDisplayTitle: '',
+          targetPageId: null,
+          penaltySeconds: 15,
+          blockFind: true,
+          matchStartTime: 0,
+          createdAt: serverTimestamp()
+        });
+
+        // 註冊自己進入房間成員節點
+        const playerRef = ref(db, `rooms/${code}/players/${playerId}`);
+        await set(playerRef, {
+          id: playerId,
+          name: nick,
+          isHost: true,
+          currentTitle: '準備中',
+          steps: 0,
+          backtracks: 0,
+          finished: false,
+          finishTimeSec: 0,
+          joinedAt: Date.now()
+        });
+        onDisconnect(playerRef).remove();
+        sessionStorage.setItem('wiki_active_room', code);
+
+        enterRoomLobbyUI();
+        subscribeToRoom(code);
+        await rollRandomTopics();
+      } catch (err) {
+        console.error(err);
+        showToast('❌ 建立房間失敗，請檢查網路連線', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '➕ 建立新房間';
+      }
+    };
+
+    window.joinMultiplayerRoom = async function () {
+      if (!db) {
+        showToast('❌ 尚未連接雲端資料庫，請改用單人練習模式', 'error');
+        return;
+      }
+      const nick = getValidNickname();
+      const code = document.getElementById('join-room-code').value.trim();
+      if (!/^\d{4}$/.test(code)) {
+        showToast('⚠️ 請輸入正確的 4 位數房間代碼！', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('btn-join-room');
+      btn.disabled = true;
+      btn.textContent = '⏳ 加入中...';
+
+      try {
+        const roomSnap = await get(ref(db, `rooms/${code}`));
+        if (!roomSnap.exists()) {
+          showToast(`❌ 找不到房號「${code}」，請確認房號是否正確！`, 'error');
+          return;
+        }
+
+        const roomData = roomSnap.val();
+        gameState.isSolo = false;
+        gameState.roomCode = code;
+        gameState.isHost = (roomData.hostId === playerId);
+
+        const playerRef = ref(db, `rooms/${code}/players/${playerId}`);
+        await set(playerRef, {
+          id: playerId,
+          name: nick,
+          isHost: gameState.isHost,
+          currentTitle: '準備中',
+          steps: 0,
+          backtracks: 0,
+          finished: false,
+          finishTimeSec: 0,
+          joinedAt: Date.now()
+        });
+        onDisconnect(playerRef).remove();
+        sessionStorage.setItem('wiki_active_room', code);
+
+        enterRoomLobbyUI();
+        subscribeToRoom(code);
+        showToast(`✅ 成功加入房間 ${code}！`, 'info');
+      } catch (err) {
+        console.error(err);
+        showToast('❌ 加入房間失敗，請稍後再試', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 輸入房號進入';
+      }
+    };
+
+    window.startSoloPracticeSetup = function () {
+      getValidNickname();
+      gameState.isSolo = true;
+      gameState.roomCode = 'SOLO';
+      gameState.isHost = true;
+      gameState.topicMode = 'random';
+      gameState.penaltySeconds = 15;
+      gameState.blockFind = true;
+
+      enterRoomLobbyUI();
+      renderPlayersList({
+        [playerId]: {
+          id: playerId,
+          name: gameState.nickname,
+          isHost: true
+        }
+      });
+      rollRandomTopics();
+    };
+
+    function enterRoomLobbyUI() {
+      document.getElementById('lobby-entry-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('victory-modal').classList.add('hidden');
+      document.getElementById('room-lobby-screen').classList.remove('hidden');
+
+      document.getElementById('lobby-room-code').textContent = gameState.roomCode;
+      document.getElementById('lobby-mode-badge').textContent = gameState.isSolo ? '單人練習模式' : '多人即時房間';
+      document.getElementById('btn-copy-invite').classList.toggle('hidden', gameState.isSolo);
+
+      if (gameState.isHost) {
+        document.getElementById('lobby-role-badge').textContent = '👑 房主';
+        document.getElementById('host-controls-wrapper').classList.remove('hidden');
+        document.getElementById('guest-waiting-wrapper').classList.add('hidden');
+      } else {
+        document.getElementById('lobby-role-badge').textContent = '🎮 挑戰者';
+        document.getElementById('host-controls-wrapper').classList.add('hidden');
+        document.getElementById('guest-waiting-wrapper').classList.remove('hidden');
+      }
+    }
+
+    // 監聽房間即時狀態變化
+    function subscribeToRoom(code) {
+      if (gameState.roomUnsubscribe) {
+        gameState.roomUnsubscribe();
+      }
+      const roomRef = ref(db, `rooms/${code}`);
+      const unsubscribe = onValue(roomRef, (snapshot) => {
+        if (!snapshot.exists()) {
+          showToast('⚠️ 房間已被關閉，返回首頁', 'warning');
+          leaveRoomToEntry();
+          return;
+        }
+
+        const data = snapshot.val();
+        const playersMap = data.players || {};
+        gameState.latestPlayersMap = playersMap;
+
+        // 更新大廳與對戰中即時戰況列表
+        renderPlayersList(playersMap);
+        renderLiveLeaderboards(playersMap);
+
+        // 同步房間規則設定
+        gameState.penaltySeconds = data.penaltySeconds ?? 15;
+        gameState.blockFind = data.blockFind !== false;
+
+        if (!gameState.isHost) {
+          gameState.topicMode = data.topicMode || 'random';
+          gameState.startRawTitle = data.startRawTitle || data.startTitle || '';
+          gameState.startDisplayTitle = data.startDisplayTitle || toTraditionalText(gameState.startRawTitle);
+          gameState.startPageId = data.startPageId || null;
+
+          gameState.targetRawTitle = data.targetRawTitle || data.targetTitle || '';
+          gameState.targetDisplayTitle = data.targetDisplayTitle || toTraditionalText(gameState.targetRawTitle);
+          gameState.targetPageId = data.targetPageId || null;
+
+          document.getElementById('guest-view-mode').textContent = gameState.topicMode === 'random' ? '🎲 系統隨機盲抽' : '🤫 房主自訂題目';
+          document.getElementById('guest-view-start').textContent = gameState.topicMode === 'custom' ? '🔒 開跑後揭曉' : (gameState.startDisplayTitle || '抽題中...');
+          document.getElementById('guest-view-target').textContent = gameState.topicMode === 'custom' ? '🔒 開跑後揭曉' : (gameState.targetDisplayTitle || '抽題中...');
+          document.getElementById('guest-view-penalty').textContent = `+${gameState.penaltySeconds} 秒 / 次`;
+        }
+
+        // 偵測房間狀態切換為 'playing' 時，自動同步進入對戰！
+        if (data.status === 'playing' && !gameState.isPlaying && !gameState.isFinished) {
+          if (!document.getElementById('room-lobby-screen').classList.contains('hidden')) {
+            gameState.startRawTitle = data.startRawTitle || data.startTitle;
+            gameState.startDisplayTitle = data.startDisplayTitle || toTraditionalText(gameState.startRawTitle);
+            gameState.startPageId = data.startPageId || null;
+
+            gameState.targetRawTitle = data.targetRawTitle || data.targetTitle;
+            gameState.targetDisplayTitle = data.targetDisplayTitle || toTraditionalText(gameState.targetRawTitle);
+            gameState.targetPageId = data.targetPageId || null;
+
+            gameState.penaltySeconds = data.penaltySeconds ?? 15;
+            gameState.blockFind = data.blockFind !== false;
+            gameState.matchStartTime = data.matchStartTime || Date.now();
+            beginGameplaySession();
+          }
+        }
+      });
+
+      gameState.roomUnsubscribe = () => off(roomRef);
+    }
+
+    function renderPlayersList(playersMap) {
+      const listEl = document.getElementById('lobby-players-list');
+      const countEl = document.getElementById('lobby-player-count');
+      const players = Object.values(playersMap).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+
+      countEl.textContent = `${players.length} 人在線`;
+      listEl.innerHTML = players.map(p => {
+        const isMe = p.id === playerId;
+        return `
+          <div class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-900 border ${isMe ? 'border-indigo-500/60' : 'border-slate-800'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <span class="text-sm font-bold text-white truncate">${escapeHtml(p.name)}</span>
+              ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold shrink-0">你</span>' : ''}
+            </div>
+            <span class="text-xs font-bold shrink-0 ${p.isHost ? 'text-amber-400' : 'text-slate-400'}">
+              ${p.isHost ? '👑 房主' : '準備就緒'}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.copyInviteLink = function () {
+      const baseUrl = window.location.href.split('?')[0];
+      const inviteUrl = `${baseUrl}?room=${gameState.roomCode}`;
+      const text = `來玩《維基百科接龍》！房間代碼：【${gameState.roomCode}】\n點擊網址直接加入：${inviteUrl}`;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+
+      showToast('✅ 邀請連結與房號已複製，快貼進群組！', 'info');
+    };
+
+    window.leaveRoomToEntry = async function () {
+      if (gameState.roomUnsubscribe) {
+        gameState.roomUnsubscribe();
+        gameState.roomUnsubscribe = null;
+      }
+      sessionStorage.removeItem('wiki_active_room');
+      if (!gameState.isSolo && db && gameState.roomCode) {
+        try {
+          await set(ref(db, `rooms/${gameState.roomCode}/players/${playerId}`), null);
+        } catch (e) {}
+      }
+      gameState.isPlaying = false;
+      gameState.isFinished = false;
+      clearInterval(gameState.timerInterval);
+
+      document.getElementById('room-lobby-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('victory-modal').classList.add('hidden');
+      document.getElementById('lobby-entry-screen').classList.remove('hidden');
+    };
+
+    // ==================== 6. 房主題目與規則設定 ====================
+    window.switchTopicMode = function (mode) {
+      gameState.topicMode = mode;
+      const tabRandom = document.getElementById('tab-random');
+      const tabCustom = document.getElementById('tab-custom');
+      const panelRandom = document.getElementById('panel-random');
+      const panelCustom = document.getElementById('panel-custom');
+
+      if (mode === 'random') {
+        tabRandom.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow cursor-pointer';
+        tabCustom.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white cursor-pointer';
+        panelRandom.classList.remove('hidden');
+        panelCustom.classList.add('hidden');
+        rollRandomTopics();
+      } else {
+        tabCustom.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow cursor-pointer';
+        tabRandom.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white cursor-pointer';
+        panelCustom.classList.remove('hidden');
+        panelRandom.classList.add('hidden');
+        syncRoomSettingsToFirebase();
+      }
+    };
+
+    window.setPenaltySeconds = function (sec) {
+      gameState.penaltySeconds = sec;
+      [10, 15, 30].forEach(val => {
+        const btn = document.getElementById(`pen-btn-${val}`);
+        if (val === sec) {
+          btn.className = 'py-2 rounded-lg text-xs font-black border transition cursor-pointer bg-rose-600 border-rose-400 text-white shadow';
+        } else {
+          btn.className = 'py-2 rounded-lg text-xs font-black border transition cursor-pointer bg-slate-900 border-slate-700 text-slate-300 hover:border-rose-500';
+        }
+      });
+      syncRoomSettingsToFirebase();
+    };
+
+    window.syncRoomSettingsToFirebase = async function () {
+      if (gameState.isSolo || !gameState.isHost || !db || !gameState.roomCode) return;
+      const blockFind = document.getElementById('opt-block-find').checked;
+      gameState.blockFind = blockFind;
+      try {
+        await update(ref(db, `rooms/${gameState.roomCode}`), {
+          topicMode: gameState.topicMode,
+          startRawTitle: gameState.startRawTitle,
+          startDisplayTitle: gameState.startDisplayTitle,
+          startPageId: gameState.startPageId,
+          targetRawTitle: gameState.targetRawTitle,
+          targetDisplayTitle: gameState.targetDisplayTitle,
+          targetPageId: gameState.targetPageId,
+          penaltySeconds: gameState.penaltySeconds,
+          blockFind: blockFind
+        });
+      } catch (e) {}
+    };
+
+    window.toggleMask = function (inputId) {
+      const input = document.getElementById(inputId);
+      input.type = input.type === 'password' ? 'text' : 'password';
+    };
+
+    // ==================== 7. 維基百科 API 與隨機抽題（原始標題與繁體顯示分離 + 自動重試） ====================
+    window.rollRandomTopics = async function () {
+      const startDisp = document.getElementById('random-start-display');
+      const targetDisp = document.getElementById('random-target-display');
+      const startDesc = document.getElementById('random-start-desc');
+      const targetDesc = document.getElementById('random-target-desc');
+      const rerollIcon = document.getElementById('reroll-icon');
+
+      startDisp.textContent = '抽題中...';
+      targetDisp.textContent = '抽題中...';
+      rerollIcon.classList.add('animate-spin');
+
+      let pickedStart = null;
+      let pickedTarget = null;
+
+      try {
+        // 最多嘗試 2 次隨機抽題，確保抓到存在、有足夠長度且非消歧義的條目
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const url = `${API_ENDPOINT}?action=query&generator=random&grnnamespace=0&grnlimit=16&prop=info|extracts|pageprops&exintro=1&explaintext=1&exchars=60&variant=zh-tw&uselang=zh-tw&format=json&origin=*`;
+          const res = await fetch(url);
+          const data = await res.json();
+          const pages = Object.values((data.query && data.query.pages) || {});
+
+          const validPages = pages.filter(p =>
+            p.pageid &&
+            p.missing === undefined &&
+            p.length && p.length > 4000 &&
+            !(p.pageprops && p.pageprops.disambiguation !== undefined) &&
+            !p.title.includes('消歧义') &&
+            !p.title.includes('消歧義') &&
+            !p.title.includes('列表')
+          );
+
+          if (validPages.length >= 2) {
+            pickedStart = {
+              rawTitle: validPages[0].title, // 保留維基百科資料庫原始標題，絕不先轉繁體！
+              displayTitle: toTraditionalText(validPages[0].title),
+              pageid: validPages[0].pageid,
+              desc: toTraditionalText(validPages[0].extract || '維基百科精選條目')
+            };
+            pickedTarget = {
+              rawTitle: validPages[1].title,
+              displayTitle: toTraditionalText(validPages[1].title),
+              pageid: validPages[1].pageid,
+              desc: toTraditionalText(validPages[1].extract || '維基百科精選條目')
+            };
+            break;
+          }
+        }
+      } catch (err) {
+        console.warn('隨機抽題 API 暫時異常，切換至內建高品質題庫:', err);
+      }
+
+      // 若網路波動或未抽滿 2 題，從內建高品質題庫隨機挑選並驗證
+      if (!pickedStart || !pickedTarget) {
+        const shuffled = [...FALLBACK_TOPICS].sort(() => Math.random() - 0.5);
+        const info1 = await resolveCanonicalPage(shuffled[0].rawTitle);
+        const info2 = await resolveCanonicalPage(shuffled[1].rawTitle);
+        pickedStart = {
+          rawTitle: info1 ? info1.rawTitle : shuffled[0].rawTitle,
+          displayTitle: info1 ? info1.displayTitle : toTraditionalText(shuffled[0].rawTitle),
+          pageid: info1 ? info1.pageid : null,
+          desc: shuffled[0].desc
+        };
+        pickedTarget = {
+          rawTitle: info2 ? info2.rawTitle : shuffled[1].rawTitle,
+          displayTitle: info2 ? info2.displayTitle : toTraditionalText(shuffled[1].rawTitle),
+          pageid: info2 ? info2.pageid : null,
+          desc: shuffled[1].desc
+        };
+      }
+
+      gameState.startRawTitle = pickedStart.rawTitle;
+      gameState.startDisplayTitle = pickedStart.displayTitle;
+      gameState.startPageId = pickedStart.pageid;
+
+      gameState.targetRawTitle = pickedTarget.rawTitle;
+      gameState.targetDisplayTitle = pickedTarget.displayTitle;
+      gameState.targetPageId = pickedTarget.pageid;
+
+      startDisp.textContent = pickedStart.displayTitle;
+      startDesc.textContent = pickedStart.desc;
+      targetDisp.textContent = pickedTarget.displayTitle;
+      targetDesc.textContent = pickedTarget.desc;
+
+      await syncRoomSettingsToFirebase();
+      rerollIcon.classList.remove('animate-spin');
+    };
+
+    let searchTimeout = null;
+    window.handleSearchInput = function (query, suggestionBoxId) {
+      clearTimeout(searchTimeout);
+      const box = document.getElementById(suggestionBoxId);
+      const inputId = suggestionBoxId === 'start-suggestions' ? 'custom-start' : 'custom-target';
+      // 使用者手動重新輸入時，清除舊的 rawTitle 綁定
+      document.getElementById(inputId).dataset.rawTitle = '';
+
+      if (!query.trim()) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      searchTimeout = setTimeout(async () => {
+        try {
+          const url = `${API_ENDPOINT}?action=opensearch&search=${encodeURIComponent(query)}&limit=6&namespace=0&variant=zh-tw&uselang=zh-tw&format=json&origin=*`;
+          const res = await fetch(url);
+          const data = await res.json();
+          const rawTitles = data[1] || [];
+
+          if (rawTitles.length === 0) {
+            box.classList.add('hidden');
+            return;
+          }
+
+          box.innerHTML = rawTitles.map(raw => {
+            const disp = toTraditionalText(raw);
+            return `
+              <div onclick="selectSuggestion('${suggestionBoxId}', '${raw.replace(/'/g, "\\'")}', '${disp.replace(/'/g, "\\'")}')"
+                   class="px-3.5 py-2 hover:bg-slate-700 text-xs sm:text-sm text-white cursor-pointer border-b border-slate-700/50 last:border-none">
+                ${escapeHtml(disp)}
+              </div>
+            `;
+          }).join('');
+          box.classList.remove('hidden');
+        } catch (e) {
+          box.classList.add('hidden');
+        }
+      }, 250);
+    };
+
+    window.selectSuggestion = function (boxId, rawTitle, displayTitle) {
+      const inputId = boxId === 'start-suggestions' ? 'custom-start' : 'custom-target';
+      const inputEl = document.getElementById(inputId);
+      inputEl.value = displayTitle;
+      inputEl.dataset.rawTitle = rawTitle; // 保留原始標題供 API 精準查詢
+      document.getElementById(boxId).classList.add('hidden');
+    };
+
+    // 解析並標準化條目（同時支援繁簡轉換查詢，回傳原始標題、繁體顯示標題與唯一 pageid）
+    async function resolveCanonicalPage(queryTitle) {
+      if (!queryTitle) return null;
+      const url = `${API_ENDPOINT}?action=query&titles=${encodeURIComponent(queryTitle)}&redirects=1&converttitles=1&variant=zh-tw&uselang=zh-tw&format=json&origin=*`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const pages = Object.values((data.query && data.query.pages) || {});
+      if (!pages.length || pages[0].missing !== undefined || !pages[0].pageid) {
+        return null;
+      }
+      return {
+        rawTitle: pages[0].title,
+        displayTitle: toTraditionalText(pages[0].title),
+        pageid: pages[0].pageid
+      };
+    }
+
+    // ==================== 8. 開跑與對戰核心流程 ====================
+    window.hostStartMatch = async function () {
+      const btn = document.getElementById('btn-start-game');
+      btn.disabled = true;
+      btn.textContent = '⏳ 正在驗證條目並同步開局...';
+
+      try {
+        let startQuery = gameState.startRawTitle;
+        let targetQuery = gameState.targetRawTitle;
+
+        if (gameState.topicMode === 'custom') {
+          const startInput = document.getElementById('custom-start');
+          const targetInput = document.getElementById('custom-target');
+          startQuery = startInput.dataset.rawTitle || startInput.value.trim();
+          targetQuery = targetInput.dataset.rawTitle || targetInput.value.trim();
+
+          if (!startQuery || !targetQuery) {
+            showToast('❌ 請先輸入起點與終點條目！', 'error');
+            return;
+          }
+        }
+
+        const [resolvedStart, resolvedTarget] = await Promise.all([
+          resolveCanonicalPage(startQuery),
+          resolveCanonicalPage(targetQuery)
+        ]);
+
+        if (!resolvedStart) {
+          showToast(`❌ 找不到起點條目，請重新選擇或抽題！`, 'error');
+          return;
+        }
+        if (!resolvedTarget) {
+          showToast(`❌ 找不到終點條目，請重新選擇或抽題！`, 'error');
+          return;
+        }
+        if (resolvedStart.pageid === resolvedTarget.pageid) {
+          showToast('⚠️ 起點與終點不能是同一個條目喔！', 'warning');
+          return;
+        }
+
+        const startTimestamp = Date.now();
+        gameState.startRawTitle = resolvedStart.rawTitle;
+        gameState.startDisplayTitle = resolvedStart.displayTitle;
+        gameState.startPageId = resolvedStart.pageid;
+
+        gameState.targetRawTitle = resolvedTarget.rawTitle;
+        gameState.targetDisplayTitle = resolvedTarget.displayTitle;
+        gameState.targetPageId = resolvedTarget.pageid;
+
+        gameState.blockFind = document.getElementById('opt-block-find').checked;
+        gameState.matchStartTime = startTimestamp;
+
+        if (!gameState.isSolo && db && gameState.roomCode) {
+          const updates = {
+            status: 'playing',
+            startRawTitle: resolvedStart.rawTitle,
+            startDisplayTitle: resolvedStart.displayTitle,
+            startPageId: resolvedStart.pageid,
+            targetRawTitle: resolvedTarget.rawTitle,
+            targetDisplayTitle: resolvedTarget.displayTitle,
+            targetPageId: resolvedTarget.pageid,
+            penaltySeconds: gameState.penaltySeconds,
+            blockFind: gameState.blockFind,
+            matchStartTime: startTimestamp
+          };
+          Object.keys(gameState.latestPlayersMap || {}).forEach(pid => {
+            updates[`players/${pid}/currentTitle`] = resolvedStart.displayTitle;
+            updates[`players/${pid}/steps`] = 0;
+            updates[`players/${pid}/backtracks`] = 0;
+            updates[`players/${pid}/finished`] = false;
+            updates[`players/${pid}/finishTimeSec`] = 0;
+          });
+          await update(ref(db, `rooms/${gameState.roomCode}`), updates);
+        }
+
+        beginGameplaySession();
+      } catch (err) {
+        console.error(err);
+        showToast('❌ 啟動失敗，請檢查網路連線後重試', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 全體同步開跑！';
+      }
+    };
+
+    async function beginGameplaySession() {
+      const startObj = {
+        rawTitle: gameState.startRawTitle,
+        displayTitle: gameState.startDisplayTitle,
+        pageid: gameState.startPageId
+      };
+
+      gameState.currentRawTitle = startObj.rawTitle;
+      gameState.currentDisplayTitle = startObj.displayTitle;
+      gameState.currentPageId = startObj.pageid;
+
+      gameState.historyStack = [startObj];
+      gameState.fullActionLog = [{ title: startObj.displayTitle, type: 'start' }];
+      gameState.steps = 0;
+      gameState.backtracks = 0;
+      gameState.isPlaying = true;
+      gameState.isFinished = false;
+      gameState.finalTotalSeconds = 0;
+      if (!gameState.matchStartTime) {
+        gameState.matchStartTime = Date.now();
+      }
+
+      // 切換畫面至三欄全寬對戰介面
+      document.getElementById('lobby-entry-screen').classList.add('hidden');
+      document.getElementById('room-lobby-screen').classList.add('hidden');
+      document.getElementById('victory-modal').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+
+      // 更新頂部與側欄 HUD（顯示繁體標題）
+      document.getElementById('hud-start').textContent = gameState.startDisplayTitle;
+      document.getElementById('hud-target').textContent = `🎯 ${gameState.targetDisplayTitle}`;
+      document.getElementById('hud-penalty-badge').textContent = `+${gameState.penaltySeconds}s`;
+      document.getElementById('sidebar-room-tag').textContent = gameState.isSolo ? '單人練習' : `房號 ${gameState.roomCode}`;
+
+      updateHudStats();
+      startMatchTimer();
+
+      // 鎖住瀏覽器原生返回鍵
+      window.history.pushState({ wikiGameGuard: true }, '');
+
+      // 載入起點頁面（使用原始標題 rawTitle 查詢 API，杜絕找不到頁面的錯誤）
+      await syncMyProgressToFirebase(gameState.startDisplayTitle, false, 0);
+      await loadWikiArticle(gameState.startRawTitle, gameState.startDisplayTitle);
+      showToast('🚀 比賽開始！善用左側固定目錄快速定位吧！', 'info');
+    }
+
+    // 控制頂部 2px 細進度條動畫（不遮擋目前閱讀畫面）
+    let progressBarTimer = null;
+    function startTopProgressBar() {
+      const bar = document.getElementById('top-progress-bar');
+      if (!bar) return;
+      clearTimeout(progressBarTimer);
+      bar.style.transition = 'none';
+      bar.style.width = '0%';
+      bar.style.opacity = '1';
+      void bar.offsetWidth; // 強制觸發重繪
+      bar.style.transition = 'width 450ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease';
+      bar.style.width = '80%';
+    }
+
+    function finishTopProgressBar() {
+      const bar = document.getElementById('top-progress-bar');
+      if (!bar) return;
+      clearTimeout(progressBarTimer);
+      bar.style.transition = 'width 150ms ease-out, opacity 250ms ease 120ms';
+      bar.style.width = '100%';
+      bar.style.opacity = '0';
+      progressBarTimer = setTimeout(() => {
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+      }, 400);
+    }
+
+    // 載入並渲染維基百科條目（保留原畫面直到新頁面就緒，搭配頂部細進度條與快取秒開）
+    async function loadWikiArticle(rawTitle, fallbackDisplayTitle = '') {
+      const titleEl = document.getElementById('article-title');
+      const bodyEl = document.getElementById('wiki-body');
+      const scrollContainer = document.getElementById('article-scroll-container');
+      const cacheKey = rawTitle.trim();
+
+      // 若已快取過該頁面（例如按上一頁回退），直接 0 毫秒秒換畫面
+      if (articleCache.has(cacheKey)) {
+        const cached = articleCache.get(cacheKey);
+        gameState.currentRawTitle = cached.canonicalRawTitle;
+        gameState.currentDisplayTitle = cached.canonicalDisplayTitle;
+        gameState.currentPageId = cached.canonicalPageId;
+
+        if (gameState.historyStack.length > 0) {
+          gameState.historyStack[gameState.historyStack.length - 1] = {
+            rawTitle: cached.canonicalRawTitle,
+            displayTitle: cached.canonicalDisplayTitle,
+            pageid: cached.canonicalPageId
+          };
+        }
+
+        document.getElementById('hud-current').textContent = cached.canonicalDisplayTitle;
+        titleEl.textContent = cached.headingText;
+        bodyEl.innerHTML = cached.html;
+        processArticleLinks(bodyEl);
+
+        gameState.currentSections = cached.sections;
+        renderTableOfContents(cached.sections);
+        scrollContainer.scrollTop = 0;
+
+        const isVictory =
+          (cached.canonicalPageId && gameState.targetPageId && cached.canonicalPageId === gameState.targetPageId) ||
+          (cached.canonicalDisplayTitle === gameState.targetDisplayTitle) ||
+          (cached.canonicalRawTitle === gameState.targetRawTitle);
+
+        if (isVictory) {
+          await handleVictory();
+        } else {
+          await syncMyProgressToFirebase(cached.canonicalDisplayTitle, false, 0);
+        }
+        return true;
+      }
+
+      startTopProgressBar();
+
+      try {
+        // 單次 parse 請求（由 redirects=1 自動處理重新導向，省去額外前置查詢延遲）
+        const url = `${API_ENDPOINT}?action=parse&page=${encodeURIComponent(rawTitle)}&prop=text|sections|displaytitle&redirects=1&variant=zh-tw&uselang=zh-tw&disableeditsection=1&format=json&origin=*`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.error || !data.parse) {
+          showToast(`⚠️ 條目「${fallbackDisplayTitle || rawTitle}」暫時無法開啟，請換點其他連結`, 'warning');
+          finishTopProgressBar();
+          return false;
+        }
+
+        const canonicalRawTitle = data.parse.title;
+        const canonicalPageId = data.parse.pageid || null;
+        const canonicalDisplayTitle = toTraditionalText(canonicalRawTitle);
+
+        gameState.currentRawTitle = canonicalRawTitle;
+        gameState.currentDisplayTitle = canonicalDisplayTitle;
+        gameState.currentPageId = canonicalPageId;
+
+        // 同步更新目前歷史堆疊頂端資訊
+        if (gameState.historyStack.length > 0) {
+          gameState.historyStack[gameState.historyStack.length - 1] = {
+            rawTitle: canonicalRawTitle,
+            displayTitle: canonicalDisplayTitle,
+            pageid: canonicalPageId
+          };
+        }
+
+        document.getElementById('hud-current').textContent = canonicalDisplayTitle;
+
+        const tempTitleDiv = document.createElement('div');
+        tempTitleDiv.innerHTML = data.parse.displaytitle || canonicalDisplayTitle;
+        const headingText = toTraditionalText(tempTitleDiv.textContent || canonicalDisplayTitle);
+        titleEl.textContent = headingText;
+
+        // 注入內文 HTML
+        bodyEl.innerHTML = data.parse.text['*'];
+
+        // 1. 補全 Wikimedia 圖片與防盜連設定
+        processArticleImages(bodyEl);
+
+        // 2. 攔截內文超連結（必須在文字繁簡轉換前綁定原始 href，確保跳轉精準）
+        processArticleLinks(bodyEl);
+
+        // 3. 包裝寬表格避免撐破中央欄導致畫面抖動
+        wrapWideTables(bodyEl);
+
+        // 4. OpenCC 遞迴轉換內文所有殘留簡體字為正體中文
+        convertDomTreeToTraditional(bodyEl);
+
+        // 5. 渲染左側固定目錄（同步轉換章節標題為正體中文）
+        const cleanSections = (data.parse.sections || []).map(sec => ({
+          ...sec,
+          line: toTraditionalText(sec.line.replace(/<[^>]*>?/gm, ''))
+        }));
+        gameState.currentSections = cleanSections;
+        renderTableOfContents(cleanSections);
+
+        // 寫入記憶體快取供上一頁秒開使用
+        const cacheEntry = {
+          canonicalRawTitle,
+          canonicalDisplayTitle,
+          canonicalPageId,
+          headingText,
+          html: bodyEl.innerHTML,
+          sections: cleanSections
+        };
+        articleCache.set(cacheKey, cacheEntry);
+        if (canonicalRawTitle !== cacheKey) {
+          articleCache.set(canonicalRawTitle, cacheEntry);
+        }
+
+        // 捲動回頂部並完成進度條
+        scrollContainer.scrollTop = 0;
+        finishTopProgressBar();
+
+        // 6. 雙重終點比對：比對唯一條目 ID (pageid) 或繁體標題，徹底解決繁簡/重新導向漏判！
+        const isVictory =
+          (canonicalPageId && gameState.targetPageId && canonicalPageId === gameState.targetPageId) ||
+          (canonicalDisplayTitle === gameState.targetDisplayTitle) ||
+          (canonicalRawTitle === gameState.targetRawTitle);
+
+        if (isVictory) {
+          await handleVictory();
+        } else {
+          await syncMyProgressToFirebase(canonicalDisplayTitle, false, 0);
+        }
+        return true;
+
+      } catch (err) {
+        console.error(err);
+        showToast('❌ 讀取條目失敗，請檢查網路連線後重試', 'error');
+        finishTopProgressBar();
+        return false;
+      }
+    }
+
+    function processArticleImages(container) {
+      const images = container.querySelectorAll('img');
+      images.forEach(img => {
+        img.setAttribute('referrerpolicy', 'no-referrer');
+        img.setAttribute('loading', 'lazy');
+
+        const rawSrc = img.getAttribute('src');
+        if (rawSrc) {
+          if (rawSrc.startsWith('//')) {
+            img.setAttribute('src', 'https:' + rawSrc);
+          } else if (rawSrc.startsWith('/')) {
+            img.setAttribute('src', 'https://zh.wikipedia.org' + rawSrc);
+          }
+        }
+
+        const rawSrcset = img.getAttribute('srcset');
+        if (rawSrcset) {
+          img.setAttribute('srcset', rawSrcset.replace(/(^|,\s*)\/\//g, '$1https://'));
+        }
+
+        const dataSrc = img.getAttribute('data-src');
+        if (dataSrc && dataSrc.startsWith('//')) {
+          img.setAttribute('src', 'https:' + dataSrc);
+        }
+      });
+    }
+
+    function wrapWideTables(container) {
+      const tables = container.querySelectorAll('table.wikitable');
+      tables.forEach(table => {
+        if (table.parentNode && !table.parentNode.classList.contains('wiki-table-wrapper')) {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'wiki-table-wrapper';
+          table.parentNode.insertBefore(wrapper, table);
+          wrapper.appendChild(table);
+        }
+      });
+    }
+
+    function processArticleLinks(container) {
+      const links = container.querySelectorAll('a');
+      links.forEach(a => {
+        const href = a.getAttribute('href') || '';
+        const containsImage = a.querySelector('img') !== null;
+
+        // 頁內錨點平滑跳轉
+        if (href.startsWith('#')) {
+          a.addEventListener('click', (e) => {
+            e.preventDefault();
+            const targetId = decodeURIComponent(href.substring(1));
+            const targetEl = document.getElementById(targetId);
+            if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth' });
+          });
+          return;
+        }
+
+        // 維基百科內部條目連結（支援從快取還原的 data-raw-slug）
+        const cachedRawSlug = a.dataset.rawSlug;
+        if (href.startsWith('/wiki/') || cachedRawSlug) {
+          const rawSlug = cachedRawSlug || decodeURIComponent(href.replace('/wiki/', '').split('#')[0]);
+          a.dataset.rawSlug = rawSlug;
+          const isFileLink = rawSlug.startsWith('File:') || rawSlug.startsWith('檔案:') || rawSlug.startsWith('文件:');
+          const forbiddenPrefixes = ['File:', '檔案:', '文件:', 'Special:', '特殊:', 'Help:', '幫助:', 'Wikipedia:', '維基百科:', 'Portal:', '主題:', 'Template:', '模板:', 'Category:', '分類:', 'Talk:', '討論:'];
+          const isForbidden = forbiddenPrefixes.some(prefix => rawSlug.startsWith(prefix)) || a.classList.contains('new');
+
+          if (isForbidden) {
+            if (!containsImage) {
+              a.classList.add('wiki-disabled-link');
+            }
+            a.removeAttribute('href');
+            a.addEventListener('click', (e) => {
+              e.preventDefault();
+              if (isFileLink || containsImage) {
+                showToast('🖼️ 這是圖片檔案，請點擊文字藍字連結前進！', 'warning');
+              } else {
+                showToast('🚫 此為非條目頁面或尚未建立的紅字連結，無法點擊', 'warning');
+              }
+            });
+            return;
+          }
+
+          a.removeAttribute('href');
+          a.addEventListener('click', async (e) => {
+            e.preventDefault();
+            if (!gameState.isPlaying) return;
+
+            const nextRawTitle = rawSlug.replace(/_/g, ' ');
+            const nextDispTitle = toTraditionalText(nextRawTitle);
+
+            if (nextRawTitle === gameState.currentRawTitle || nextDispTitle === gameState.currentDisplayTitle) {
+              showToast('📍 你已經在這個條目裡面囉！', 'info');
+              return;
+            }
+
+            const prevSteps = gameState.steps;
+            gameState.steps += 1;
+            gameState.historyStack.push({ rawTitle: nextRawTitle, displayTitle: nextDispTitle, pageid: null });
+            gameState.fullActionLog.push({ title: nextDispTitle, type: 'forward' });
+            updateHudStats();
+
+            const loaded = await loadWikiArticle(nextRawTitle, nextDispTitle);
+            if (!loaded) {
+              // 若該連結頁面異常無法載入，自動回滾步數避免卡死
+              gameState.steps = prevSteps;
+              gameState.historyStack.pop();
+              gameState.fullActionLog.pop();
+              updateHudStats();
+            } else if (gameState.fullActionLog.length > 0) {
+              gameState.fullActionLog[gameState.fullActionLog.length - 1].title = gameState.currentDisplayTitle;
+            }
+          });
+        } else {
+          a.classList.add('wiki-disabled-link');
+          a.removeAttribute('href');
+          a.addEventListener('click', (e) => {
+            e.preventDefault();
+            showToast('🚫 比賽中禁止點擊外部網站連結！', 'warning');
+          });
+        }
+      });
+    }
+
+    function renderTableOfContents(sections) {
+      const desktopToc = document.getElementById('toc-list-desktop');
+      if (!sections || sections.length === 0) {
+        desktopToc.innerHTML = `<div class="text-xs text-slate-500 p-4 text-center">此條目沒有子章節目錄</div>`;
+        return;
+      }
+
+      desktopToc.innerHTML = sections.map(sec => {
+        const indent = (parseInt(sec.toclevel, 10) - 1) * 12;
+        return `
+          <button onclick="scrollToSection('${sec.anchor.replace(/'/g, "\\'")}')"
+            style="padding-left: ${10 + indent}px"
+            class="w-full text-left py-1.5 pr-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/90 transition flex items-start gap-2 group cursor-pointer">
+            <span class="text-xs font-mono text-indigo-400/80 group-hover:text-indigo-400 shrink-0 mt-0.5">${sec.number}</span>
+            <span class="text-xs sm:text-[13px] leading-snug line-clamp-2">${escapeHtml(sec.line)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    window.scrollToSection = function (anchorId) {
+      const target = document.getElementById(anchorId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        closeMobileDrawer();
+      }
+    };
+
+    window.scrollToTop = function () {
+      document.getElementById('article-scroll-container').scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // ==================== 9. 返回上一頁追加罰時機制 ====================
+    window.goBackWithPenalty = async function () {
+      if (!gameState.isPlaying || gameState.historyStack.length <= 1) return;
+
+      gameState.historyStack.pop();
+      const previousPage = gameState.historyStack[gameState.historyStack.length - 1];
+
+      gameState.steps += 1;
+      gameState.backtracks += 1;
+      gameState.fullActionLog.push({ title: previousPage.displayTitle, type: 'backtrack' });
+      updateHudStats();
+      updateTimerDisplay();
+
+      triggerPenaltyVisuals();
+      await loadWikiArticle(previousPage.rawTitle, previousPage.displayTitle);
+    };
+
+    function triggerPenaltyVisuals() {
+      const flash = document.getElementById('penalty-flash');
+      const hudBtn = document.getElementById('btn-back-penalty');
+
+      flash.classList.remove('opacity-0');
+      hudBtn.classList.add('animate-shake');
+
+      setTimeout(() => {
+        flash.classList.add('opacity-0');
+        hudBtn.classList.remove('animate-shake');
+      }, 450);
+
+      showToast(`⏱️ 返回上一頁！總時間追加 +${gameState.penaltySeconds} 秒罰時！`, 'penalty');
+    }
+
+    function getCurrentTotalElapsedSeconds() {
+      const baseElapsed = Math.max(0, Math.floor((Date.now() - gameState.matchStartTime) / 1000));
+      const penaltyTotal = gameState.backtracks * gameState.penaltySeconds;
+      return baseElapsed + penaltyTotal;
+    }
+
+    function updateTimerDisplay() {
+      const totalSec = getCurrentTotalElapsedSeconds();
+      document.getElementById('hud-timer').textContent = formatTime(totalSec);
+    }
+
+    function updateHudStats() {
+      document.getElementById('hud-steps').textContent = gameState.steps;
+      const totalPenaltySec = gameState.backtracks * gameState.penaltySeconds;
+      document.getElementById('sidebar-my-penalty').textContent = `${gameState.backtracks} 次 (+${totalPenaltySec}s)`;
+
+      const backBtn = document.getElementById('btn-back-penalty');
+      backBtn.disabled = gameState.historyStack.length <= 1;
+    }
+
+    function startMatchTimer() {
+      clearInterval(gameState.timerInterval);
+      updateTimerDisplay();
+      gameState.timerInterval = setInterval(() => {
+        if (!gameState.isPlaying) return;
+        updateTimerDisplay();
+      }, 500);
+    }
+
+    // ==================== 10. 即時戰況同步與排行榜渲染 ====================
+    async function syncMyProgressToFirebase(currentTitle, finished, finishTimeSec) {
+      if (gameState.isSolo || !db || !gameState.roomCode) return;
+      try {
+        await update(ref(db, `rooms/${gameState.roomCode}/players/${playerId}`), {
+          currentTitle: currentTitle,
+          steps: gameState.steps,
+          backtracks: gameState.backtracks,
+          finished: finished,
+          finishTimeSec: finishTimeSec
+        });
+      } catch (e) {}
+    }
+
+    function sortPlayersRanking(playersMap) {
+      return Object.values(playersMap).sort((a, b) => {
+        if (a.finished && !b.finished) return -1;
+        if (!a.finished && b.finished) return 1;
+        if (a.finished && b.finished) {
+          return (a.finishTimeSec || 999999) - (b.finishTimeSec || 999999);
+        }
+        return (b.steps || 0) - (a.steps || 0);
+      });
+    }
+
+    function buildLeaderboardHtml(playersMap) {
+      if (gameState.isSolo) {
+        return `
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+            <div class="text-xs font-bold text-indigo-300">👤 ${escapeHtml(gameState.nickname)}（單人練習）</div>
+            <div class="text-xs text-slate-400">目前頁面：<span class="text-white font-bold">${escapeHtml(gameState.currentDisplayTitle)}</span></div>
+          </div>
+        `;
+      }
+
+      const sorted = sortPlayersRanking(playersMap);
+      return sorted.map((p, idx) => {
+        const isMe = p.id === playerId;
+        const penaltySec = (p.backtracks || 0) * gameState.penaltySeconds;
+        const statusBadge = p.finished
+          ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-black text-[11px]">🏁 ${formatTime(p.finishTimeSec)}</span>`
+          : `<span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono font-bold text-[11px]">${p.steps || 0} 步</span>`;
+
+        return `
+          <div class="p-3 rounded-xl bg-slate-950 border ${p.finished ? 'border-emerald-500/40' : (isMe ? 'border-indigo-500/50' : 'border-slate-800')} space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs font-mono font-black ${idx === 0 ? 'text-amber-400' : 'text-slate-500'}">#${idx + 1}</span>
+                <span class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(p.name)}</span>
+                ${isMe ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-bold">你</span>' : ''}
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 gap-2">
+              <span class="truncate">📍 ${escapeHtml(p.currentTitle || '準備中')}</span>
+              ${p.backtracks > 0 ? `<span class="text-rose-400 font-mono font-bold shrink-0">+${penaltySec}s</span>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLiveLeaderboards(playersMap) {
+      const html = buildLeaderboardHtml(playersMap);
+      document.getElementById('leaderboard-list-desktop').innerHTML = html;
+
+      // 若結算視窗正在開啟中，也即時更新總排行榜
+      if (!document.getElementById('victory-modal').classList.contains('hidden')) {
+        document.getElementById('victory-leaderboard-list').innerHTML = html;
+      }
+
+      // 若手機抽屜正在顯示即時戰況，也同步刷新
+      const mobileDrawer = document.getElementById('mobile-drawer');
+      if (!mobileDrawer.classList.contains('hidden') && mobileDrawer.dataset.activeTab === 'leaderboard') {
+        document.getElementById('mobile-drawer-content').innerHTML = html;
+      }
+    }
+
+    // ==================== 11. 手機版底部抽屜控制 ====================
+    window.openMobileDrawer = function (tab) {
+      const drawer = document.getElementById('mobile-drawer');
+      const backdrop = document.getElementById('mobile-drawer-backdrop');
+      const titleEl = document.getElementById('mobile-drawer-title');
+      const contentEl = document.getElementById('mobile-drawer-content');
+
+      drawer.dataset.activeTab = tab;
+
+      if (tab === 'toc') {
+        titleEl.textContent = '📑 章節目錄導覽';
+        if (!gameState.currentSections || gameState.currentSections.length === 0) {
+          contentEl.innerHTML = `<div class="text-xs text-slate-400 p-6 text-center">此條目沒有子章節目錄</div>`;
+        } else {
+          contentEl.innerHTML = gameState.currentSections.map(sec => {
+            const indent = (parseInt(sec.toclevel, 10) - 1) * 14;
+            return `
+              <button onclick="scrollToSection('${sec.anchor.replace(/'/g, "\\'")}')"
+                style="padding-left: ${12 + indent}px"
+                class="w-full text-left py-2.5 pr-3 rounded-xl bg-slate-800/50 active:bg-slate-700 text-slate-200 flex items-start gap-2">
+                <span class="text-xs font-mono text-indigo-400 shrink-0 mt-0.5">${sec.number}</span>
+                <span class="text-sm leading-snug">${escapeHtml(sec.line)}</span>
+              </button>
+            `;
+          }).join('');
+        }
+      } else {
+        titleEl.textContent = `🏆 即時戰況排行（房號 ${gameState.roomCode}）`;
+        contentEl.innerHTML = buildLeaderboardHtml(gameState.latestPlayersMap);
+      }
+
+      backdrop.classList.remove('hidden');
+      drawer.classList.remove('hidden');
+    };
+
+    window.closeMobileDrawer = function () {
+      document.getElementById('mobile-drawer-backdrop').classList.add('hidden');
+      document.getElementById('mobile-drawer').classList.add('hidden');
+    };
+
+    // ==================== 12. 防作弊與通關結算 ====================
+    function setupAntiCheat() {
+      // 1. 封鎖 Ctrl+F / Cmd+F / F3 頁面內搜尋
+      window.addEventListener('keydown', (e) => {
+        if (!gameState.isPlaying || !gameState.blockFind) return;
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F' || e.key === 'g' || e.key === 'G')) {
+          e.preventDefault();
+          showToast('🚫 禁止使用 Ctrl+F 搜尋！請靠左側目錄與大腦聯想！', 'penalty');
+        } else if (e.key === 'F3') {
+          e.preventDefault();
+          showToast('🚫 禁止使用頁面搜尋功能！', 'penalty');
+        }
+      });
+
+      // 2. 禁止在維基內文區按滑鼠右鍵或手機長按開啟新分頁作弊
+      document.addEventListener('contextmenu', (e) => {
+        if (gameState.isPlaying && e.target.closest('#wiki-body')) {
+          e.preventDefault();
+          showToast('🚫 比賽中禁止使用右鍵或長按開新分頁！', 'warning');
+        }
+      });
+
+      // 3. 禁止滑鼠中鍵（滾輪點擊）在背景開新分頁探路
+      document.addEventListener('auxclick', (e) => {
+        if (gameState.isPlaying && e.button === 1 && e.target.closest('#wiki-body')) {
+          e.preventDefault();
+          showToast('🚫 禁止使用滑鼠中鍵開新分頁！', 'warning');
+        }
+      });
+
+      // 4. 封鎖瀏覽器原生上一頁
+      window.addEventListener('popstate', () => {
+        if (gameState.isPlaying) {
+          window.history.pushState({ wikiGameGuard: true }, '');
+          showToast(`⚠️ 禁止使用瀏覽器上一頁！請按右上角「上一頁 (+${gameState.penaltySeconds}s)」`, 'penalty');
+        }
+      });
+    }
+
+    async function handleVictory() {
+      gameState.isPlaying = false;
+      gameState.isFinished = true;
+      clearInterval(gameState.timerInterval);
+      closeMobileDrawer();
+
+      const totalSec = getCurrentTotalElapsedSeconds();
+      gameState.finalTotalSeconds = totalSec;
+      const totalPenaltySec = gameState.backtracks * gameState.penaltySeconds;
+
+      // 同步最終完賽成績到 Firebase
+      await syncMyProgressToFirebase(gameState.targetDisplayTitle, true, totalSec);
+
+      document.getElementById('stat-time').textContent = formatTime(totalSec);
+      document.getElementById('stat-steps').textContent = `${gameState.steps} 步`;
+      document.getElementById('stat-penalties').textContent = `${gameState.backtracks}次 (+${totalPenaltySec}s)`;
+
+      // 渲染全體排行榜
+      const boardWrapper = document.getElementById('victory-multiplayer-board');
+      if (gameState.isSolo) {
+        boardWrapper.classList.add('hidden');
+      } else {
+        boardWrapper.classList.remove('hidden');
+        const updatedMap = {
+          ...gameState.latestPlayersMap,
+          [playerId]: {
+            id: playerId,
+            name: gameState.nickname,
+            currentTitle: gameState.targetDisplayTitle,
+            steps: gameState.steps,
+            backtracks: gameState.backtracks,
+            finished: true,
+            finishTimeSec: totalSec
+          }
+        };
+        document.getElementById('victory-leaderboard-list').innerHTML = buildLeaderboardHtml(updatedMap);
+      }
+
+      // 渲染個人探索路線軌跡
+      const pathContainer = document.getElementById('victory-path-list');
+      pathContainer.innerHTML = gameState.fullActionLog.map((item, idx) => {
+        let badgeStyle = 'bg-slate-800 text-slate-200 border-slate-700';
+        let prefix = '';
+
+        if (item.type === 'start') {
+          badgeStyle = 'bg-emerald-950 text-emerald-300 border-emerald-700';
+          prefix = '🚩 ';
+        } else if (item.type === 'backtrack') {
+          badgeStyle = 'bg-rose-950 text-rose-300 border-rose-700';
+          prefix = `⬅️(+${gameState.penaltySeconds}s) `;
+        } else if (idx === gameState.fullActionLog.length - 1) {
+          badgeStyle = 'bg-amber-950 text-amber-300 border-amber-500 font-bold';
+          prefix = '🎯 ';
+        }
+
+        const arrow = idx < gameState.fullActionLog.length - 1 ? `<span class="text-slate-600">➔</span>` : '';
+        return `<span class="px-2 py-1 rounded-lg border ${badgeStyle}">${prefix}${escapeHtml(item.title)}</span>${arrow}`;
+      }).join('');
+
+      document.getElementById('victory-modal').classList.remove('hidden');
+    }
+
+    window.copyResultSummary = function () {
+      const timeStr = formatTime(gameState.finalTotalSeconds);
+      const totalPenaltySec = gameState.backtracks * gameState.penaltySeconds;
+      const pathText = gameState.fullActionLog.map(i => i.type === 'backtrack' ? `[回退:${i.title}]` : i.title).join(' ➔ ');
+      const summary = `🏆【維基百科接龍：多人連線派對版】通關戰績！\n👤 玩家：${gameState.nickname}\n🚩 題目：${gameState.startDisplayTitle} ➔ 🎯 ${gameState.targetDisplayTitle}\n⏱️ 總耗時：${timeStr}（含回退 ${gameState.backtracks} 次 +${totalPenaltySec}s）｜ 👣 步數：${gameState.steps} 步\n📜 路線：${pathText}`;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = summary;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+
+      showToast('✅ 戰績已複製到剪貼簿，快貼到群組炫耀！', 'info');
+    };
+
+    window.openQuitModal = function () {
+      document.getElementById('quit-modal').classList.remove('hidden');
+    };
+
+    window.closeQuitModal = function () {
+      document.getElementById('quit-modal').classList.add('hidden');
+    };
+
+    window.returnToRoomLobby = async function () {
+      gameState.isPlaying = false;
+      gameState.isFinished = false;
+      clearInterval(gameState.timerInterval);
+      closeQuitModal();
+      closeMobileDrawer();
+
+      // 若是房主，將房間狀態切回 'waiting' 並重新抽題
+      if (!gameState.isSolo && gameState.isHost && db && gameState.roomCode) {
+        try {
+          await update(ref(db, `rooms/${gameState.roomCode}`), {
+            status: 'waiting',
+            matchStartTime: 0
+          });
+        } catch (e) {}
+      }
+
+      enterRoomLobbyUI();
+      if (gameState.isHost && gameState.topicMode === 'random') {
+        rollRandomTopics();
+      }
+    };
+
+    // ==================== 13. 輔助工具函式 ====================
+    function formatTime(totalSeconds) {
+      const mins = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+      const secs = String(totalSeconds % 60).padStart(2, '0');
+      return `${mins}:${secs}`;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const styles = {
+        info: 'bg-slate-800 border-indigo-500/60 text-white',
+        warning: 'bg-amber-950/95 border-amber-500 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-500 text-rose-200',
+        penalty: 'bg-rose-600 border-rose-300 text-white font-black shadow-rose-600/40'
+      };
+
+      toast.className = `px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm text-center transition-all duration-300 transform translate-y-0 opacity-100 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
